@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tarjeta de Perfil GitHub</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:Arial, Helvetica, sans-serif;
+    background:#0d1117;
+    color:white;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:40px 20px;
+}
+
+h1{
+    margin-bottom:20px;
+    color:#8b949e;
+}
+
+.busqueda{
+    display:flex;
+    gap:10px;
+    width:100%;
+    max-width:500px;
+    margin-bottom:20px;
+}
+
+input{
+    flex:1;
+    padding:10px;
+    border:none;
+    border-radius:6px;
+    background:#161b22;
+    color:white;
+    border:1px solid #30363d;
+}
+
+button{
+    padding:10px 20px;
+    border:none;
+    border-radius:6px;
+    background:#238636;
+    color:white;
+    cursor:pointer;
+}
+
+button:hover{
+    background:#2ea043;
+}
+
+.card{
+    background:#161b22;
+    border:1px solid #30363d;
+    border-radius:12px;
+    padding:25px;
+    width:100%;
+    max-width:500px;
+    display:none;
+}
+
+.card.visible{
+    display:block;
+}
+
+.card-header{
+    display:flex;
+    align-items:center;
+    gap:15px;
+    margin-bottom:15px;
+}
+
+.avatar{
+    width:80px;
+    height:80px;
+    border-radius:50%;
+}
+
+.nombre{
+    font-size:1.3rem;
+    font-weight:bold;
+}
+
+.usuario{
+    color:#8b949e;
+}
+
+.bio{
+    margin-bottom:20px;
+    color:#c9d1d9;
+}
+
+.stats{
+    display:flex;
+    justify-content:space-between;
+    border-top:1px solid #30363d;
+    padding-top:15px;
+}
+
+.error{
+    display:none;
+    background:#2d1117;
+    color:#ff7b72;
+    border:1px solid #ff7b72;
+    padding:10px;
+    border-radius:8px;
+    width:100%;
+    max-width:500px;
+    margin-bottom:15px;
+}
+
+.error.visible{
+    display:block;
+}
+
+.cargando{
+    display:none;
+    margin-bottom:15px;
+}
+
+.cargando.visible{
+    display:block;
+}
+
+a{
+    color:#58a6ff;
+    text-decoration:none;
+}
+
+a:hover{
+    text-decoration:underline;
+}
+</style>
+
+</head>
+<body>
+
+<h1>Buscador de perfiles GitHub</h1>
+
+<div class="busqueda">
+    <input
+        type="text"
+        id="inputUsuario"
+        placeholder="Escribe un usuario de GitHub">
+    <button id="btnBuscar">Buscar</button>
+</div>
+
+<p class="cargando" id="cargando">Buscando...</p>
+
+<div class="error" id="mensajeError"></div>
+
+<div class="card" id="tarjeta">
+
+    <div class="card-header">
+        <img id="avatar" class="avatar" src="" alt="Avatar">
+
+        <div>
+            <div class="nombre" id="nombre"></div>
+            <div class="usuario" id="usuario"></div>
+        </div>
+    </div>
+
+    <div class="bio" id="bio"></div>
+
+    <div class="stats">
+
+        <div>
+            <h3 id="repos"></h3>
+            <p>Repositorios</p>
+        </div>
+
+        <div>
+            <h3 id="seguidores"></h3>
+            <p>Seguidores</p>
+        </div>
+
+        <div>
+            <h3 id="siguiendo"></h3>
+            <p>Siguiendo</p>
+        </div>
+
+    </div>
+
+    <br>
+
+    <a id="enlace" target="_blank">
+        Ver perfil completo en GitHub →
+    </a>
+
+</div>
+
+<script>
+
+const TOKEN = 'TOKEN';
+
+const btn = document.getElementById("btnBuscar");
+const input = document.getElementById("inputUsuario");
+const tarjeta = document.getElementById("tarjeta");
+const errorDiv = document.getElementById("mensajeError");
+const cargando = document.getElementById("cargando");
+
+async function buscarUsuario(){
+
+    const username = input.value.trim();
+
+    if(!username) return;
+
+    ocultarError();
+    ocultarTarjeta();
+
+    cargando.classList.add("visible");
+    btn.disabled = true;
+
+    try{
+
+        const respuesta = await fetch(
+            `https://api.github.com/users/${username}`,
+            {
+                headers:{
+                    Authorization:`Bearer ${TOKEN}`,
+                    Accept:"application/vnd.github+json"
+                }
+            }
+        );
+
+        cargando.classList.remove("visible");
+        btn.disabled = false;
+
+        if(!respuesta.ok){
+
+            if(respuesta.status === 404){
+                mostrarError("Usuario no encontrado");
+            }
+            else if(respuesta.status === 401){
+                mostrarError("Token inválido");
+            }
+            else if(respuesta.status === 403){
+                mostrarError("Token expirado o sin permisos");
+            }
+            else{
+                mostrarError("Error: " + respuesta.status);
+            }
+
+            return;
+        }
+
+        const data = await respuesta.json();
+
+        document.getElementById("avatar")
+            .setAttribute("src", data.avatar_url);
+
+        document.getElementById("nombre")
+            .textContent = data.name ?? "Sin nombre";
+
+        document.getElementById("usuario")
+            .textContent = "@" + data.login;
+
+        document.getElementById("bio")
+            .textContent = data.bio ?? "Sin biografía";
+
+        document.getElementById("repos")
+            .textContent = data.public_repos;
+
+        document.getElementById("seguidores")
+            .textContent = data.followers;
+
+        document.getElementById("siguiendo")
+            .textContent = data.following;
+
+        document.getElementById("enlace")
+            .setAttribute("href", data.html_url);
+
+        tarjeta.classList.add("visible");
+
+    }catch(error){
+
+        cargando.classList.remove("visible");
+        btn.disabled = false;
+
+        mostrarError("Error de conexión");
+        console.error(error);
+    }
+}
+
+function mostrarError(msg){
+    errorDiv.textContent = msg;
+    errorDiv.classList.add("visible");
+}
+
+function ocultarError(){
+    errorDiv.classList.remove("visible");
+}
+
+function ocultarTarjeta(){
+    tarjeta.classList.remove("visible");
+}
+
+btn.addEventListener("click", buscarUsuario);
+
+input.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){
+        buscarUsuario();
+    }
+});
+
+</script>
+
+</body>
+</html>
